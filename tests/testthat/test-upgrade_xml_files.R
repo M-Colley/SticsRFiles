@@ -173,3 +173,107 @@ for (file_path in list.files(out_path, full.names = TRUE)) {
     expect_equal(out_xml@content, target_xml@content)
   })
 }
+
+# third test from 9.0 to 10 (missing residue incorporation in param_newform.xml)
+test_that("upgrade_tec_xml handles V9.0 without residue incorporation", {
+  path_v90 <- get_examples_path("xml", stics_version = "V9.0")
+  work_dir <- file.path(tempdir(), "upgrade_v90_to_v10")
+  out_dir <- file.path(work_dir, "out")
+  on.exit(unlink(work_dir, recursive = TRUE), add = TRUE)
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+  par_gen_v90 <- file.path(work_dir, "param_gen.xml")
+  par_new_v90 <- file.path(work_dir, "param_newform.xml")
+  tec_v90 <- file.path(work_dir, "file_tec.xml")
+  file.copy(file.path(path_v90, "param_gen.xml"), par_gen_v90, overwrite = TRUE)
+  file.copy(
+    file.path(path_v90, "param_newform.xml"),
+    par_new_v90,
+    overwrite = TRUE
+  )
+  file.copy(file.path(path_v90, "file_tec.xml"), tec_v90, overwrite = TRUE)
+
+  # Modify non-residue-incorporation values to verify positional alignment
+  set_param_xml(
+    par_new_v90,
+    param = c("codetempfauche", "datedeb_irrigauto"),
+    values = list(2, 150),
+    overwrite = TRUE
+  )
+
+  expect_error(
+    upgrade_tec_xml(
+      file = tec_v90,
+      out_dir = out_dir,
+      param_gen_file = par_gen_v90,
+      param_newform_file = par_new_v90,
+      overwrite = TRUE
+    ),
+    NA
+  )
+
+  out_tec <- file.path(out_dir, "file_tec.xml")
+  expect_true(file.exists(out_tec))
+  expect_equal(get_xml_file_version(out_tec), "V10.0.0")
+
+  vals <- get_param_xml(
+    out_tec,
+    param = c(
+      "codetempfauche",
+      "code_auto_profres",
+      "resk",
+      "resz",
+      "codedate_irrigauto",
+      "datedeb_irrigauto"
+    )
+  )[[1]]
+  expect_equal(vals$codetempfauche, 2)
+  expect_equal(vals$code_auto_profres, 1)
+  expect_equal(vals$resk, 0.14)
+  expect_equal(vals$resz, 5)
+  expect_equal(vals$codedate_irrigauto, 3)
+  expect_equal(vals$datedeb_irrigauto, 150)
+})
+
+test_that("upgrade_tec_xml transfers residue incorporation when present", {
+  path_v92 <- get_examples_path("xml", stics_version = "V9.2")
+  work_dir <- file.path(tempdir(), "upgrade_v92_res_incorp")
+  out_dir <- file.path(work_dir, "out")
+  on.exit(unlink(work_dir, recursive = TRUE), add = TRUE)
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+  par_gen_v92 <- file.path(work_dir, "param_gen.xml")
+  par_new_v92 <- file.path(work_dir, "param_newform.xml")
+  tec_v92 <- file.path(work_dir, "file_tec.xml")
+  file.copy(file.path(path_v92, "param_gen.xml"), par_gen_v92, overwrite = TRUE)
+  file.copy(
+    file.path(path_v92, "param_newform.xml"),
+    par_new_v92,
+    overwrite = TRUE
+  )
+  file.copy(file.path(path_v92, "file_tec.xml"), tec_v92, overwrite = TRUE)
+
+  set_param_xml(
+    par_new_v92,
+    param = c("code_auto_profres(1)", "resk(1)", "resz(1)"),
+    values = list(2, 0.25, 7),
+    overwrite = TRUE
+  )
+
+  upgrade_tec_xml(
+    file = tec_v92,
+    out_dir = out_dir,
+    param_gen_file = par_gen_v92,
+    param_newform_file = par_new_v92,
+    overwrite = TRUE
+  )
+
+  out_tec <- file.path(out_dir, "file_tec.xml")
+  vals <- get_param_xml(
+    out_tec,
+    param = c("code_auto_profres", "resk", "resz")
+  )[[1]]
+  expect_equal(vals$code_auto_profres, 2)
+  expect_equal(vals$resk, 0.25)
+  expect_equal(vals$resz, 7)
+})

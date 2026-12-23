@@ -416,49 +416,52 @@ upgrade_tec_xml_9_10 <- function(
   # Updating values with param_newform.xml ones
   #
 
-  param_names <- c(
-    "codetempfauche",
-    "nbj_pr_apres_semis",
-    "eau_mini_decisemis",
-    "humirac_decisemis",
-    "code_auto_profres(1)",
-    "resk(1)",
-    "resz(1)",
-    "P_codedate_irrigauto",
-    "datedeb_irrigauto",
-    "datefin_irrigauto",
-    "stage_start_irrigauto",
-    "stage_end_irrigauto"
+  param_map <- c(
+    "codetempfauche" = "codetempfauche",
+    "nbj_pr_apres_semis" = "nbj_pr_apres_semis",
+    "eau_mini_decisemis" = "eau_mini_decisemis",
+    "humirac_decisemis" = "humirac_decisemis",
+    "code_auto_profres(1)" = "code_auto_profres",
+    "resk(1)" = "resk",
+    "resz(1)" = "resz",
+    "P_codedate_irrigauto" = "codedate_irrigauto",
+    "datedeb_irrigauto" = "datedeb_irrigauto",
+    "datefin_irrigauto" = "datefin_irrigauto",
+    "stage_start_irrigauto" = "stage_start_irrigauto",
+    "stage_end_irrigauto" = "stage_end_irrigauto"
   )
-  old_val <- get_param_xml(param_newform_file, param = param_names)[[basename(
-    param_newform_file
-  )]]
+
+  # Parameters attached to "residue incorporation" do not exist in V9.0
+  param_newform_doc <- xmldocument(file = param_newform_file)
+  has_res_incorp <- !is.null(get_nodes(
+    param_newform_doc,
+    path = "//formalisme[@nom='residue incorporation']"
+  ))
+  delete(param_newform_doc)
+
+  if (!has_res_incorp) {
+    res_incorp_params <- c("code_auto_profres(1)", "resk(1)", "resz(1)")
+    param_map <- param_map[!names(param_map) %in% res_incorp_params]
+  }
+
+  old_val <- get_param_xml(
+    param_newform_file,
+    param = names(param_map)
+  )[[basename(param_newform_file)]]
 
   # writing to file _tec.xml
   out_tec <- file.path(out_dir, basename(file))
   write_xml_file(xml_doc, out_tec, overwrite)
 
   # setting new values
-  param_names <- c(
-    "codetempfauche",
-    "nbj_pr_apres_semis",
-    "eau_mini_decisemis",
-    "humirac_decisemis",
-    "code_auto_profres",
-    "resk",
-    "resz",
-    "codedate_irrigauto",
-    "datedeb_irrigauto",
-    "datefin_irrigauto",
-    "stage_start_irrigauto",
-    "stage_end_irrigauto"
-  )
-  set_param_xml(
-    file = out_tec,
-    param = param_names,
-    values = old_val,
-    overwrite = TRUE
-  )
+  if (length(old_val) > 0) {
+    set_param_xml(
+      file = out_tec,
+      param = unname(param_map[names(old_val)]),
+      values = old_val,
+      overwrite = TRUE
+    )
+  }
 
   XML::free(xml_doc@content)
   invisible(gc(verbose = FALSE))
